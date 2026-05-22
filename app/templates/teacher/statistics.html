@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+
+{% block title %}统计分析 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h3 class="mb-4"><i class="bi bi-bar-chart me-2"></i>统计分析</h3>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-primary">
+                    <i class="bi bi-people"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ total_students }}</h4>
+                    <p>学生总数</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-success">
+                    <i class="bi bi-person-check"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ active_students }}</h4>
+                    <p>活跃学生</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-warning">
+                    <i class="bi bi-bar-chart-line"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ overall_avg }}</h4>
+                    <p>整体平均分</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-info">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ overall_pass_rate }}%</h4>
+                    <p>整体及格率</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>各考试及格率</h5>
+                </div>
+                <div class="card-body">
+                    <div id="passRateChart" class="chart-container" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="bi bi-bar-chart-steps me-2"></i>各考试平均分对比</h5>
+                </div>
+                <div class="card-body">
+                    <div id="avgScoreChart" class="chart-container" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% for stat in exam_stats %}
+    <div class="card mb-4">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">{{ stat.exam.title }}</h5>
+            <div>
+                <span class="badge bg-primary me-2">平均分: {{ stat.avg_score }}</span>
+                <span class="badge bg-success me-2">及格率: {{ stat.pass_rate }}%</span>
+                <span class="badge bg-info">参考人数: {{ stat.total }}</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <div id="scoreRangeChart{{ loop.index }}" class="chart-container" style="height: 250px;"></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="d-flex flex-column justify-content-center h-100">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>最高分</span>
+                                <span class="fw-bold text-success">{{ stat.max_score }}</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-success" style="width: {{ stat.max_score }}%"></div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>平均分</span>
+                                <span class="fw-bold text-primary">{{ stat.avg_score }}</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-primary" style="width: {{ stat.avg_score }}%"></div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>最低分</span>
+                                <span class="fw-bold text-danger">{{ stat.min_score }}</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-danger" style="width: {{ stat.min_score }}%"></div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>及格人数</span>
+                                <span class="fw-bold">{{ stat.passed }} / {{ stat.total }}</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-info" style="width: {{ stat.pass_rate }}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-bar-chart display-1 mb-3"></i>
+            <h4>暂无统计数据</h4>
+            <p>请等待学生完成考试后再查看统计分析</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var examNames = {{ exam_stats|map(attribute='exam.title')|map('truncate', 15)|list|tojson }};
+var passRates = {{ exam_stats|map(attribute='pass_rate')|list|tojson }};
+var avgScores = {{ exam_stats|map(attribute='avg_score')|list|tojson }};
+
+var passRateChart = echarts.init(document.getElementById('passRateChart'));
+passRateChart.setOption({
+    tooltip: { trigger: 'axis', formatter: '{b}<br/>及格率: {c}%' },
+    xAxis: { type: 'category', data: examNames, axisLabel: { rotate: 30 } },
+    yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+    series: [{
+        type: 'bar',
+        data: passRates,
+        itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: '#28a745' },
+                { offset: 1, color: '#20c997' }
+            ])
+        },
+        label: { show: true, position: 'top', formatter: '{c}%' }
+    }]
+});
+
+var avgScoreChart = echarts.init(document.getElementById('avgScoreChart'));
+avgScoreChart.setOption({
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: examNames, axisLabel: { rotate: 30 } },
+    yAxis: { type: 'value', max: 100 },
+    series: [{
+        type: 'line',
+        data: avgScores,
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 10,
+        lineStyle: { width: 3, color: '#667eea' },
+        itemStyle: { color: '#667eea' },
+        areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+            ])
+        }
+    }]
+});
+
+{% for stat in exam_stats %}
+var scoreChart{{ loop.index }} = echarts.init(document.getElementById('scoreRangeChart{{ loop.index }}'));
+scoreChart{{ loop.index }}.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}分: {c}人' },
+    series: [{
+        type: 'pie',
+        radius: ['40%', '70%'],
+        data: [
+            { value: {{ stat.score_ranges['0-59'] }}, name: '0-59', itemStyle: { color: '#dc3545' }},
+            { value: {{ stat.score_ranges['60-69'] }}, name: '60-69', itemStyle: { color: '#fd7e14' }},
+            { value: {{ stat.score_ranges['70-79'] }}, name: '70-79', itemStyle: { color: '#ffc107' }},
+            { value: {{ stat.score_ranges['80-89'] }}, name: '80-89', itemStyle: { color: '#17a2b8' }},
+            { value: {{ stat.score_ranges['90-100'] }}, name: '90-100', itemStyle: { color: '#28a745' }}
+        ],
+        label: { formatter: '{b}: {c}' }
+    }]
+});
+{% endfor %}
+
+window.addEventListener('resize', function() {
+    passRateChart.resize();
+    avgScoreChart.resize();
+    {% for stat in exam_stats %}
+    scoreChart{{ loop.index }}.resize();
+    {% endfor %}
+});
+</script>
+{% endblock %}

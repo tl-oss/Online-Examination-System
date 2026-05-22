@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+
+{% block title %}考试信息 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white text-center py-4">
+                    <h3 class="mb-0"><i class="bi bi-file-earmark-text me-2"></i>{{ exam.title }}</h3>
+                </div>
+                <div class="card-body p-5">
+                    {% if exam.description %}
+                    <div class="mb-4">
+                        <h5><i class="bi bi-info-circle me-2 text-primary"></i>考试说明</h5>
+                        <p class="text-muted">{{ exam.description }}</p>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="row g-4 mb-4">
+                        <div class="col-md-4">
+                            <div class="card bg-light border-0">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-clock display-4 text-primary mb-2"></i>
+                                    <h4>{{ exam.duration }} 分钟</h4>
+                                    <small class="text-muted">考试时长</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light border-0">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-question-circle display-4 text-success mb-2"></i>
+                                    <h4>{{ question_count }} 题</h4>
+                                    <small class="text-muted">题目数量</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light border-0">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-star display-4 text-warning mb-2"></i>
+                                    <h4>{{ total_score }} 分</h4>
+                                    <small class="text-muted">总分 (及格 {{ exam.pass_score }} 分)</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card bg-light border-0 mb-4">
+                        <div class="card-body">
+                            <h5 class="mb-3"><i class="bi bi-exclamation-triangle me-2 text-warning"></i>考试须知</h5>
+                            <ul class="list-unstyled">
+                                <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>请确保网络连接稳定，考试开始后不要刷新页面</li>
+                                <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>考试时间到系统将自动提交试卷</li>
+                                {% if exam.anti_cheat %}
+                                <li class="mb-2"><i class="bi bi-shield-check text-info me-2"></i>本考试启用防作弊功能，切屏、复制等行为将被记录</li>
+                                <li class="mb-2"><i class="bi bi-shield-check text-info me-2"></i>作弊次数超过5次将被强制交卷</li>
+                                {% endif %}
+                                {% if exam.random_order %}
+                                <li class="mb-2"><i class="bi bi-shuffle text-secondary me-2"></i>题目顺序随机排列</li>
+                                {% endif %}
+                                {% if exam.show_answer %}
+                                <li class="mb-2"><i class="bi bi-eye text-secondary me-2"></i>提交后可查看答案和解析</li>
+                                {% endif %}
+                                {% if exam.allow_retake %}
+                                <li class="mb-2"><i class="bi bi-arrow-repeat text-secondary me-2"></i>允许重考</li>
+                                {% else %}
+                                <li class="mb-2"><i class="bi bi-lock text-secondary me-2"></i>仅限参加一次</li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    {% if exam.start_time or exam.end_time %}
+                    <div class="alert alert-info">
+                        <i class="bi bi-calendar me-2"></i>
+                        考试时间：
+                        {% if exam.start_time %}
+                        {{ exam.start_time.strftime('%Y-%m-%d %H:%M') }}
+                        {% endif %}
+                        {% if exam.end_time %}
+                        至 {{ exam.end_time.strftime('%Y-%m-%d %H:%M') }}
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    <div class="d-grid gap-2">
+                        <form id="startExamForm" method="post" action="{{ url_for('student.start_exam', exam_id=exam.id) }}">
+                            <button type="submit" class="btn btn-primary btn-lg w-100" onclick="return confirmStart()">
+                                <i class="bi bi-play-circle me-2"></i>开始考试
+                            </button>
+                        </form>
+                        <a href="{{ url_for('student.exams') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>返回列表
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function confirmStart() {
+    return confirm('确定要开始考试吗？开始后请不要关闭或刷新页面！');
+}
+
+$('#startExamForm').submit(function(e) {
+    e.preventDefault();
+    var btn = $(this).find('button');
+    btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-2"></i>正在进入考试...');
+    
+    $.post($(this).attr('action'), function(data) {
+        if (data.success) {
+            window.location.href = data.redirect_url;
+        } else {
+            alert(data.message || '进入考试失败');
+            btn.prop('disabled', false).html('<i class="bi bi-play-circle me-2"></i>开始考试');
+        }
+    }).fail(function() {
+        alert('网络错误，请重试');
+        btn.prop('disabled', false).html('<i class="bi bi-play-circle me-2"></i>开始考试');
+    });
+    
+    return false;
+});
+</script>
+{% endblock %}

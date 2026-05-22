@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block title %}个人中心 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-transparent">
+                    <h4 class="mb-0"><i class="bi bi-person-circle me-2"></i>个人中心</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 text-center">
+                            <div class="mb-3">
+                                <img src="{{ current_user.avatar }}" alt="头像" 
+                                     class="rounded-circle" style="width: 150px; height: 150px; object-fit: cover;">
+                            </div>
+                            <h4>{{ current_user.real_name }}</h4>
+                            <span class="badge bg-{{ current_user.role|role_color }}">{{ current_user.role|role_name }}</span>
+                        </div>
+                        <div class="col-md-8">
+                            <table class="table table-borderless">
+                                <tbody>
+                                    <tr>
+                                        <th style="width: 100px;">用户名：</th>
+                                        <td>{{ current_user.username }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>真实姓名：</th>
+                                        <td>{{ current_user.real_name }}</td>
+                                    </tr>
+                                    {% if current_user.role == 'student' %}
+                                    <tr>
+                                        <th>学号：</th>
+                                        <td>{{ current_user.student_no or '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>班级：</th>
+                                        <td>{{ current_user.class_name or '-' }}</td>
+                                    </tr>
+                                    {% endif %}
+                                    <tr>
+                                        <th>邮箱：</th>
+                                        <td>{{ current_user.email or '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>电话：</th>
+                                        <td>{{ current_user.phone or '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>注册时间：</th>
+                                        <td>{{ current_user.created_at|datetime_format }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>状态：</th>
+                                        <td>{{ current_user.status|status_badge|safe }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="{{ url_for('auth.edit_profile') }}" class="btn btn-primary">
+                                    <i class="bi bi-pencil me-2"></i>修改信息
+                                </a>
+                                <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline-primary">
+                                    <i class="bi bi-key me-2"></i>修改密码
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

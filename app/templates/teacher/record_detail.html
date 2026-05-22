@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}答题详情 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-file-earmark-text me-2"></i>答题详情</h3>
+        <a href="{{ url_for('teacher.records') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>返回列表
+        </a>
+    </div>
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3">
+                    <strong>学生：</strong>{{ record.student.real_name if record.student else '-' }}
+                </div>
+                <div class="col-md-3">
+                    <strong>学号：</strong>{{ record.student.student_no if record.student else '-' }}
+                </div>
+                <div class="col-md-3">
+                    <strong>班级：</strong>{{ record.student.class_name if record.student else '-' }}
+                </div>
+                <div class="col-md-3">
+                    <strong>考试：</strong>{{ record.exam.title if record.exam else '-' }}
+                </div>
+                <div class="col-md-3 mt-2">
+                    <strong>得分：</strong>
+                    <span class="fw-bold text-{{ record.score|score_color(record.exam.pass_score) }} fs-5">
+                        {{ record.score }}/{{ record.total_score }}
+                    </span>
+                </div>
+                <div class="col-md-3 mt-2">
+                    <strong>是否及格：</strong>{{ record.is_pass|pass_badge|safe }}
+                </div>
+                <div class="col-md-3 mt-2">
+                    <strong>用时：</strong>{{ record.duration|format_duration }}
+                </div>
+                <div class="col-md-3 mt-2">
+                    <strong>提交时间：</strong>{{ record.submit_time|datetime_format }}
+                </div>
+                {% if record.cheat_count > 0 %}
+                <div class="col-12 mt-2">
+                    <span class="badge bg-warning">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        作弊次数：{{ record.cheat_count }}
+                    </span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    {% for detail in details %}
+    <div class="question-item">
+        <div class="question-title">
+            <span class="badge bg-primary me-2">{{ loop.index }}</span>
+            <span class="badge bg-secondary me-2">{{ detail.question.type|question_type }}</span>
+            <span class="badge bg-{{ detail.question.difficulty|difficulty_color }} me-2">{{ detail.question.difficulty|difficulty }}</span>
+            <span class="badge bg-info me-2">{{ detail.max_score }}分</span>
+            {{ detail.question.question_text }}
+            
+            {% if detail.is_correct == 1 %}
+            <span class="correct-tag">回答正确 +{{ detail.score }}分</span>
+            {% else %}
+            <span class="wrong-tag">回答错误 +{{ detail.score }}分</span>
+            {% endif %}
+        </div>
+        
+        {% if detail.question.type in ['single', 'multiple'] %}
+        {% set options = detail.question.get_options_dict() %}
+        <div class="options-group">
+            {% for key, value in options.items() %}
+            {% set is_selected = detail.student_answer and key in detail.student_answer %}
+            {% set is_correct = key in detail.correct_answer %}
+            <div class="form-check {% if is_correct %}answer-correct{% elif is_selected %}answer-wrong{% endif %}">
+                <input class="form-check-input" type="{% if detail.question.type == 'single' %}radio{% else %}checkbox{% endif %}" 
+                       disabled {% if is_selected %}checked{% endif %}>
+                <label class="form-check-label">
+                    <strong>{{ key }}.</strong> {{ value }}
+                    {% if is_correct %}
+                    <i class="bi bi-check-circle text-success ms-2"></i>
+                    {% elif is_selected %}
+                    <i class="bi bi-x-circle text-danger ms-2"></i>
+                    {% endif %}
+                </label>
+            </div>
+            {% endfor %}
+        </div>
+        {% elif detail.question.type == 'judge' %}
+        <div class="d-flex gap-3">
+            <div class="form-check {% if detail.correct_answer == '对' %}answer-correct{% elif detail.student_answer == '对' %}answer-wrong{% endif %}">
+                <input class="form-check-input" type="radio" disabled 
+                       {% if detail.student_answer == '对' %}checked{% endif %}>
+                <label class="form-check-label">对</label>
+            </div>
+            <div class="form-check {% if detail.correct_answer == '错' %}answer-correct{% elif detail.student_answer == '错' %}answer-wrong{% endif %}">
+                <input class="form-check-input" type="radio" disabled 
+                       {% if detail.student_answer == '错' %}checked{% endif %}>
+                <label class="form-check-label">错</label>
+            </div>
+        </div>
+        {% else %}
+        <div class="mb-2">
+            <strong>学生答案：</strong>
+            <span class="{% if detail.is_correct == 0 %}text-danger{% endif %}">{{ detail.student_answer or '未作答' }}</span>
+        </div>
+        <div class="mb-2">
+            <strong>正确答案：</strong>
+            <span class="text-success">{{ detail.correct_answer }}</span>
+        </div>
+        {% endif %}
+        
+        {% if detail.question.analysis %}
+        <div class="analysis-box">
+            <h6><i class="bi bi-lightbulb me-1"></i>答案解析</h6>
+            <p class="mb-0">{{ detail.question.analysis }}</p>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

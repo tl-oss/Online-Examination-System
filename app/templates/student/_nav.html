@@ -1,0 +1,30 @@
+<li class="nav-item">
+    <a class="nav-link {% if request.endpoint == 'student.dashboard' %}active{% endif %}" 
+       href="{{ url_for('student.dashboard') }}">
+        <i class="bi bi-speedometer2 me-1"></i>控制台
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link {% if 'student.exams' in request.endpoint %}active{% endif %}" 
+       href="{{ url_for('student.exams') }}">
+        <i class="bi bi-file-earmark-text me-1"></i>考试列表
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link {% if 'student.records' in request.endpoint %}active{% endif %}" 
+       href="{{ url_for('student.records') }}">
+        <i class="bi bi-clipboard-data me-1"></i>我的成绩
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link {% if 'student.wrong_answers' in request.endpoint %}active{% endif %}" 
+       href="{{ url_for('student.wrong_answers') }}">
+        <i class="bi bi-x-circle me-1"></i>错题本
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link {% if request.endpoint == 'student.statistics' %}active{% endif %}" 
+       href="{{ url_for('student.statistics') }}">
+        <i class="bi bi-bar-chart me-1"></i>学习统计
+    </a>
+</li>

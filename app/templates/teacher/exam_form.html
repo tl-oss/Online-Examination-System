@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if exam %}编辑考试{% else %}创建考试{% endif %} - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header bg-transparent">
+                    <h4 class="mb-0">
+                        <i class="bi bi-{% if exam %}pencil-square{% else %}plus-circle{% endif %} me-2"></i>
+                        {% if exam %}编辑考试{% else %}创建考试{% endif %}
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        <div class="mb-4">
+                            <label class="form-label">考试标题 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="title" 
+                                   value="{{ exam.title if exam else '' }}" required
+                                   placeholder="请输入考试标题">
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">考试说明</label>
+                            <textarea class="form-control" name="description" rows="3" 
+                                      placeholder="请输入考试说明（可选）">{{ exam.description if exam else '' }}</textarea>
+                        </div>
+                        
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <label class="form-label">总分</label>
+                                <input type="number" class="form-control" name="total_score" 
+                                       value="{{ exam.total_score if exam else 100 }}" min="1">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">及格分</label>
+                                <input type="number" class="form-control" name="pass_score" 
+                                       value="{{ exam.pass_score if exam else 60 }}" min="0">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">考试时长（分钟）</label>
+                                <input type="number" class="form-control" name="duration" 
+                                       value="{{ exam.duration if exam else 60 }}" min="1" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">开始时间</label>
+                                <input type="datetime-local" class="form-control" name="start_time" 
+                                       value="{{ exam.start_time.strftime('%Y-%m-%dT%H:%M') if exam and exam.start_time else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">结束时间</label>
+                                <input type="datetime-local" class="form-control" name="end_time" 
+                                       value="{{ exam.end_time.strftime('%Y-%m-%dT%H:%M') if exam and exam.end_time else '' }}">
+                            </div>
+                        </div>
+                        
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-12">
+                                <label class="form-label d-block mb-2">考试设置</label>
+                                <div class="d-flex flex-wrap gap-4">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="random_order" 
+                                               name="random_order" {% if exam and exam.random_order %}checked{% endif %}>
+                                        <label class="form-check-label" for="random_order">随机出题顺序</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="show_answer" 
+                                               name="show_answer" {% if exam and exam.show_answer %}checked{% endif %}>
+                                        <label class="form-check-label" for="show_answer">考完显示答案</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="allow_retake" 
+                                               name="allow_retake" {% if exam and exam.allow_retake %}checked{% endif %}>
+                                        <label class="form-check-label" for="allow_retake">允许重考</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="anti_cheat" 
+                                               name="anti_cheat" {% if exam and exam.anti_cheat %}checked{% endif %}>
+                                        <label class="form-check-label" for="anti_cheat">启用防作弊</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {% if exam %}
+                        <div class="mb-4">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" name="status">
+                                <option value="draft" {% if exam.status == 'draft' %}selected{% endif %}>草稿</option>
+                                <option value="published" {% if exam.status == 'published' %}selected{% endif %}>已发布</option>
+                                <option value="ended" {% if exam.status == 'ended' %}selected{% endif %}>已结束</option>
+                            </select>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <a href="{{ url_for('teacher.exams') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>返回
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check2 me-2"></i>{% if exam %}保存修改{% else %}创建并添加题目{% endif %}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

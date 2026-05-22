@@ -1,0 +1,434 @@
+{% extends 'base.html' %}
+
+{% block title %}在线答题 - {{ system_name }}{% endblock %}
+
+{% block navbar %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm sticky-top">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="#">
+            <i class="bi bi-mortarboard-fill me-2"></i>{{ exam.title }}
+        </a>
+        <div class="d-flex align-items-center">
+            <div id="cheatWarning" class="me-3 d-none">
+                <span class="badge bg-danger">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    作弊警告: <span id="cheatCount">0</span>/5
+                </span>
+            </div>
+            <div id="timer" class="timer bg-white text-primary px-3 py-2 rounded-pill fw-bold">
+                <i class="bi bi-clock me-1"></i>
+                <span id="timerDisplay">--:--:--</span>
+            </div>
+        </div>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-lg-3">
+            <div class="card sticky-top" style="top: 80px;">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-list-ol me-2"></i>答题卡</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-2" id="answerCard">
+                        {% for q in questions %}
+                        <button type="button" 
+                                class="btn btn-outline-secondary answer-btn" 
+                                data-index="{{ loop.index0 }}"
+                                data-question-id="{{ q.question_id }}"
+                                onclick="goToQuestion({{ loop.index0 }})">
+                            {{ loop.index }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                    <hr>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-primary" onclick="submitExam()">
+                            <i class="bi bi-send me-2"></i>提交试卷
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-9">
+            <form id="examForm">
+                {% for q in questions %}
+                <div class="card question-card mb-4" data-index="{{ loop.index0 }}" id="question-{{ loop.index0 }}">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <span class="badge bg-primary me-2">{{ loop.index }}</span>
+                            <span class="badge bg-{{ q.type|question_type_color }} me-2">{{ q.type_name }}</span>
+                            <span class="text-muted small">({{ q.score }}分)</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="question-text mb-4">
+                            {{ q.text|safe }}
+                        </div>
+                        
+                        {% if q.type == 'single' %}
+                        <div class="options-list">
+                            {% for key, value in q.options.items() %}
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="radio" 
+                                       name="q_{{ q.question_id }}" 
+                                       id="q_{{ q.question_id }}_{{ key }}" 
+                                       value="{{ key }}"
+                                       {% if answered.get(q.question_id) == key %}checked{% endif %}
+                                       onchange="saveAnswer({{ q.question_id }}, '{{ key }}')">
+                                <label class="form-check-label" for="q_{{ q.question_id }}_{{ key }}">
+                                    <strong>{{ key }}.</strong> {{ value }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        
+                        {% elif q.type == 'multiple' %}
+                        <div class="options-list">
+                            {% for key, value in q.options.items() %}
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" 
+                                       name="q_{{ q.question_id }}" 
+                                       id="q_{{ q.question_id }}_{{ key }}" 
+                                       value="{{ key }}"
+                                       {% if key in (answered.get(q.question_id) or '') %}checked{% endif %}
+                                       onchange="saveMultipleAnswer({{ q.question_id }})">
+                                <label class="form-check-label" for="q_{{ q.question_id }}_{{ key }}">
+                                    <strong>{{ key }}.</strong> {{ value }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <small class="text-muted"><i class="bi bi-info-circle me-1"></i>本题为多选题，请选择所有正确答案</small>
+                        
+                        {% elif q.type == 'judge' %}
+                        <div class="options-list">
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="radio" 
+                                       name="q_{{ q.question_id }}" 
+                                       id="q_{{ q.question_id }}_true" 
+                                       value="对"
+                                       {% if answered.get(q.question_id) == '对' %}checked{% endif %}
+                                       onchange="saveAnswer({{ q.question_id }}, '对')">
+                                <label class="form-check-label" for="q_{{ q.question_id }}_true">
+                                    <i class="bi bi-check-circle text-success me-2"></i>正确
+                                </label>
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="radio" 
+                                       name="q_{{ q.question_id }}" 
+                                       id="q_{{ q.question_id }}_false" 
+                                       value="错"
+                                       {% if answered.get(q.question_id) == '错' %}checked{% endif %}
+                                       onchange="saveAnswer({{ q.question_id }}, '错')">
+                                <label class="form-check-label" for="q_{{ q.question_id }}_false">
+                                    <i class="bi bi-x-circle text-danger me-2"></i>错误
+                                </label>
+                            </div>
+                        </div>
+                        
+                        {% elif q.type == 'fill' %}
+                        <div class="mb-3">
+                            <input type="text" class="form-control" 
+                                   name="q_{{ q.question_id }}" 
+                                   id="q_{{ q.question_id }}"
+                                   value="{{ answered.get(q.question_id) or '' }}"
+                                   placeholder="请输入答案"
+                                   onblur="saveAnswer({{ q.question_id }}, this.value)">
+                        </div>
+                        
+                        {% elif q.type == 'essay' %}
+                        <div class="mb-3">
+                            <textarea class="form-control" 
+                                      name="q_{{ q.question_id }}" 
+                                      id="q_{{ q.question_id }}"
+                                      rows="5"
+                                      placeholder="请输入你的答案"
+                                      onblur="saveAnswer({{ q.question_id }}, this.value)">{{ answered.get(q.question_id) or '' }}</textarea>
+                        </div>
+                        <small class="text-muted"><i class="bi bi-info-circle me-1"></i>问答题需要人工判分</small>
+                        {% endif %}
+                    </div>
+                    <div class="card-footer bg-transparent d-flex justify-content-between">
+                        {% if not loop.first %}
+                        <button type="button" class="btn btn-outline-secondary" onclick="goToQuestion({{ loop.index0 - 1 }})">
+                            <i class="bi bi-arrow-left me-1"></i>上一题
+                        </button>
+                        {% else %}
+                        <span></span>
+                        {% endif %}
+                        {% if not loop.last %}
+                        <button type="button" class="btn btn-outline-primary" onclick="goToQuestion({{ loop.index0 + 1 }})">
+                            下一题<i class="bi bi-arrow-right ms-1"></i>
+                        </button>
+                        {% else %}
+                        <button type="button" class="btn btn-primary" onclick="submitExam()">
+                            <i class="bi bi-send me-1"></i>提交试卷
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-question-circle me-2 text-warning"></i>确认提交</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="confirmModalBody">
+                确定要提交试卷吗？
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">继续答题</button>
+                <button type="button" class="btn btn-primary" id="confirmSubmitBtn">确认提交</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block extra_js %}
+<script>
+var currentQuestion = 0;
+var totalQuestions = {{ questions|length }};
+var remainingTime = {{ remaining_time }};
+var examId = {{ exam.id }};
+var antiCheatEnabled = {{ anti_cheat|int }};
+var cheatCount = {{ record.cheat_count }};
+var forceSubmitFlag = false;
+
+function showQuestion(index) {
+    $('.question-card').hide();
+    $('#question-' + index).show();
+    currentQuestion = index;
+    updateAnswerCard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goToQuestion(index) {
+    showQuestion(index);
+}
+
+function updateAnswerCard() {
+    $('.answer-btn').removeClass('active btn-primary').addClass('btn-outline-secondary');
+    $('.answer-btn[data-index="' + currentQuestion + '"]').removeClass('btn-outline-secondary').addClass('btn-primary active');
+    
+    {% for q in questions %}
+    var answered = false;
+    {% if q.type in ['single', 'judge'] %}
+        answered = $('input[name="q_{{ q.question_id }}"]:checked').length > 0;
+    {% elif q.type == 'multiple' %}
+        answered = $('input[name="q_{{ q.question_id }}"]:checked').length > 0;
+    {% elif q.type in ['fill', 'essay'] %}
+        var inputVal = $('input[name="q_{{ q.question_id }}"]').val() || $('textarea[name="q_{{ q.question_id }}"]').val() || '';
+        answered = inputVal.trim() !== '';
+    {% endif %}
+    if (answered) {
+        $('.answer-btn[data-question-id="{{ q.question_id }}"]').removeClass('btn-outline-secondary').addClass('btn-success');
+    }
+    {% endfor %}
+}
+
+function saveAnswer(questionId, answer) {
+    $.post('/student/exams/' + examId + '/save-answer', {
+        question_id: questionId,
+        answer: answer
+    });
+    updateAnswerCard();
+}
+
+function saveMultipleAnswer(questionId) {
+    var values = [];
+    $('input[name="q_' + questionId + '"]:checked').each(function() {
+        values.push($(this).val());
+    });
+    saveAnswer(questionId, values.join(','));
+}
+
+function updateTimer() {
+    if (remainingTime <= 0) {
+        autoSubmit();
+        return;
+    }
+    
+    var hours = Math.floor(remainingTime / 3600);
+    var minutes = Math.floor((remainingTime % 3600) / 60);
+    var seconds = remainingTime % 60;
+    
+    var timeStr = String(hours).padStart(2, '0') + ':' + 
+                  String(minutes).padStart(2, '0') + ':' + 
+                  String(seconds).padStart(2, '0');
+    
+    $('#timerDisplay').text(timeStr);
+    
+    if (remainingTime <= 300) {
+        $('#timer').addClass('warning');
+    }
+    
+    remainingTime--;
+}
+
+function reportCheat(type) {
+    if (!antiCheatEnabled || forceSubmitFlag) return;
+    
+    $.post('/student/exams/' + examId + '/report-cheat', { type: type }, function(data) {
+        if (data.success) {
+            cheatCount++;
+            $('#cheatCount').text(cheatCount);
+            $('#cheatWarning').removeClass('d-none');
+            
+            if (data.force_submit) {
+                forceSubmitFlag = true;
+                alert(data.message);
+                autoSubmit();
+            } else {
+                showToast('警告：检测到可疑行为，已记录第 ' + cheatCount + ' 次警告', 'warning');
+            }
+        }
+    });
+}
+
+function submitExam() {
+    var unanswered = 0;
+    $('.answer-btn').each(function() {
+        if (!$(this).hasClass('btn-success')) {
+            unanswered++;
+        }
+    });
+    
+    if (unanswered > 0) {
+        $('#confirmModalBody').html('您还有 <strong class="text-danger">' + unanswered + '</strong> 道题未作答，确定要提交吗？');
+        $('#confirmModal').modal('show');
+        $('#confirmSubmitBtn').off('click').on('click', function() {
+            doSubmit(true);
+        });
+    } else {
+        $('#confirmModalBody').text('确定要提交试卷吗？');
+        $('#confirmModal').modal('show');
+        $('#confirmSubmitBtn').off('click').on('click', function() {
+            doSubmit(false);
+        });
+    }
+}
+
+function doSubmit(force) {
+    $('#confirmModal').modal('hide');
+    var btn = $('button[onclick="submitExam()"]');
+    btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-2"></i>提交中...');
+    
+    $.post('/student/exams/' + examId + '/submit', { force: force }, function(data) {
+        if (data.success) {
+            window.location.href = data.redirect_url;
+        } else if (data.confirm) {
+            if (confirm(data.message)) {
+                doSubmit(true);
+            } else {
+                btn.prop('disabled', false).html('<i class="bi bi-send me-2"></i>提交试卷');
+            }
+        } else {
+            alert(data.message || '提交失败');
+            btn.prop('disabled', false).html('<i class="bi bi-send me-2"></i>提交试卷');
+        }
+    }).fail(function() {
+        alert('网络错误，请重试');
+        btn.prop('disabled', false).html('<i class="bi bi-send me-2"></i>提交试卷');
+    });
+}
+
+function autoSubmit() {
+    if (forceSubmitFlag) return;
+    forceSubmitFlag = true;
+    showToast('考试时间到，系统正在自动提交...', 'info');
+    
+    $.post('/student/exams/' + examId + '/auto-submit', function(data) {
+        if (data.success) {
+            window.location.href = data.redirect_url;
+        } else {
+            alert('提交失败，请刷新页面');
+        }
+    });
+}
+
+if (antiCheatEnabled) {
+    var isFullscreen = false;
+    
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            reportCheat('tab_switch');
+        }
+    });
+    
+    document.addEventListener('copy', function(e) {
+        e.preventDefault();
+        reportCheat('copy');
+        showToast('考试期间禁止复制内容', 'warning');
+    });
+    
+    document.addEventListener('cut', function(e) {
+        e.preventDefault();
+        reportCheat('cut');
+        showToast('考试期间禁止剪切内容', 'warning');
+    });
+    
+    document.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+        reportCheat('contextmenu');
+        showToast('考试期间禁止右键菜单', 'warning');
+    });
+    
+    $(document).on('keydown', function(e) {
+        if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a', 's', 'p'].includes(e.key.toLowerCase())) {
+            e.preventDefault();
+            reportCheat('shortcut_' + e.key.toLowerCase());
+            showToast('考试期间禁止使用快捷键', 'warning');
+        }
+        if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && e.key === 'I')) {
+            e.preventDefault();
+            reportCheat('devtools');
+        }
+    });
+    
+    function checkFullscreen() {
+        var currentFullscreen = document.fullscreenElement || 
+                               document.webkitFullscreenElement || 
+                               document.mozFullScreenElement;
+        if (isFullscreen && !currentFullscreen) {
+            reportCheat('exit_fullscreen');
+        }
+        isFullscreen = !!currentFullscreen;
+    }
+    
+    setInterval(checkFullscreen, 1000);
+    
+    if (cheatCount > 0) {
+        $('#cheatCount').text(cheatCount);
+        $('#cheatWarning').removeClass('d-none');
+    }
+}
+
+$(document).ready(function() {
+    showQuestion(0);
+    updateTimer();
+    setInterval(updateTimer, 1000);
+    setInterval(updateAnswerCard, 5000);
+    
+    window.onbeforeunload = function() {
+        if (!forceSubmitFlag) {
+            return '考试正在进行中，确定要离开吗？';
+        }
+    };
+});
+</script>
+{% endblock %}

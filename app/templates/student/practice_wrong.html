@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+
+{% block title %}错题练习 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="mb-0">
+                        <i class="bi bi-pencil-square me-2"></i>错题练习
+                    </h3>
+                    <div>
+                        <span class="badge bg-{{ question.type|question_type_color }} me-2">{{ question.type|question_type_name }}</span>
+                        <span class="badge bg-{{ question.difficulty|difficulty_color }} me-2">{{ question.difficulty|difficulty_name }}</span>
+                        <span class="badge bg-danger">错误{{ wrong.wrong_count }}次</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="question-text mb-4">
+                        {{ question.question_text|safe }}
+                    </div>
+                    
+                    {% if question.type in ['single', 'multiple'] %}
+                    {% set options = question.get_options_dict() %}
+                    <div class="options-list mb-4">
+                        {% for key, value in options.items() %}
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="{% if question.type == 'multiple' %}checkbox{% else %}radio{% endif %}" 
+                                   name="answer" id="opt_{{ key }}" value="{{ key }}">
+                            <label class="form-check-label" for="opt_{{ key }}">
+                                <strong>{{ key }}.</strong> {{ value }}
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% if question.type == 'multiple' %}
+                    <small class="text-muted"><i class="bi bi-info-circle me-1"></i>本题为多选题，请选择所有正确答案</small>
+                    {% endif %}
+                    
+                    {% elif question.type == 'judge' %}
+                    <div class="options-list mb-4">
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="radio" name="answer" id="opt_true" value="对">
+                            <label class="form-check-label" for="opt_true">
+                                <i class="bi bi-check-circle text-success me-2"></i>正确
+                            </label>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="radio" name="answer" id="opt_false" value="错">
+                            <label class="form-check-label" for="opt_false">
+                                <i class="bi bi-x-circle text-danger me-2"></i>错误
+                            </label>
+                        </div>
+                    </div>
+                    
+                    {% elif question.type in ['fill', 'essay'] %}
+                    <div class="mb-4">
+                        {% if question.type == 'fill' %}
+                        <input type="text" class="form-control" id="answerInput" placeholder="请输入答案">
+                        {% else %}
+                        <textarea class="form-control" id="answerInput" rows="5" placeholder="请输入你的答案"></textarea>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    <div id="resultArea" class="d-none">
+                        <div class="card mt-4" id="resultCard">
+                            <div class="card-header" id="resultHeader">
+                                <h5 class="mb-0" id="resultTitle"></h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <strong>正确答案：</strong>
+                                    <span class="text-success fw-bold" id="correctAnswer"></span>
+                                </div>
+                                {% if question.analysis %}
+                                <div class="p-3 bg-info bg-opacity-10 rounded">
+                                    <h6 class="text-info"><i class="bi bi-lightbulb me-1"></i>答案解析</h6>
+                                    <p class="mb-0">{{ question.analysis }}</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent d-flex gap-2">
+                    <a href="{{ url_for('student.wrong_answers') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-1"></i>返回错题本
+                    </a>
+                    <button type="button" class="btn btn-primary ms-auto" id="checkBtn" onclick="checkAnswer()">
+                        <i class="bi bi-check-circle me-1"></i>提交答案
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function getAnswer() {
+    var answer = '';
+    {% if question.type in ['single', 'judge'] %}
+    answer = $('input[name="answer"]:checked').val() || '';
+    {% elif question.type == 'multiple' %}
+    var vals = [];
+    $('input[name="answer"]:checked').each(function() {
+        vals.push($(this).val());
+    });
+    answer = vals.sort().join(',');
+    {% elif question.type in ['fill', 'essay'] %}
+    answer = $('#answerInput').val() || '';
+    {% endif %}
+    return answer;
+}
+
+function checkAnswer() {
+    var answer = getAnswer();
+    if (!answer.trim()) {
+        showToast('请输入答案', 'warning');
+        return;
+    }
+    
+    var btn = $('#checkBtn');
+    btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-2"></i>判分中...');
+    
+    $.post('/student/wrong-answers/{{ wrong.id }}/check', { answer: answer }, function(data) {
+        if (data.success) {
+            $('#resultArea').removeClass('d-none');
+            $('#correctAnswer').text(data.correct_answer);
+            
+            if (data.is_correct) {
+                $('#resultCard').addClass('border-success');
+                $('#resultHeader').addClass('bg-success text-white');
+                $('#resultTitle').html('<i class="bi bi-check-circle me-2"></i>回答正确！已标记为已掌握');
+            } else {
+                $('#resultCard').addClass('border-danger');
+                $('#resultHeader').addClass('bg-danger text-white');
+                $('#resultTitle').html('<i class="bi bi-x-circle me-2"></i>回答错误，再想想吧');
+            }
+            
+            btn.html('<i class="bi bi-arrow-repeat me-1"></i>再次练习');
+            btn.off('click').on('click', function() {
+                location.reload();
+            });
+        } else {
+            showToast(data.message || '提交失败', 'danger');
+        }
+        
+        btn.prop('disabled', false);
+    });
+}
+</script>
+{% endblock %}

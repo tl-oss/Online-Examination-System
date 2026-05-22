@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}修改个人信息 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-transparent">
+                    <h4 class="mb-0"><i class="bi bi-pencil-square me-2"></i>修改个人信息</h4>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{{ url_for('auth.edit_profile') }}">
+                        <div class="mb-3">
+                            <label class="form-label">真实姓名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="real_name" 
+                                   value="{{ current_user.real_name }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">邮箱</label>
+                            <input type="email" class="form-control" name="email" 
+                                   value="{{ current_user.email or '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">电话</label>
+                            <input type="text" class="form-control" name="phone" 
+                                   value="{{ current_user.phone or '' }}">
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check2 me-2"></i>保存修改
+                            </button>
+                            <a href="{{ url_for('auth.profile') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>返回
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+
+{% block title %}考试列表 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h3 class="mb-4"><i class="bi bi-file-earmark-text me-2"></i>考试列表</h3>
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <form class="row g-3" method="get">
+                <div class="col-md-4">
+                    <input type="text" class="form-control" name="keyword" placeholder="搜索考试名称" value="{{ keyword }}">
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" name="status">
+                        <option value="available" {% if status_filter == 'available' %}selected{% endif %}>可参加</option>
+                        <option value="upcoming" {% if status_filter == 'upcoming' %}selected{% endif %}>未开始</option>
+                        <option value="ended" {% if status_filter == 'ended' %}selected{% endif %}>已结束</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search me-1"></i>搜索
+                    </button>
+                </div>
+                <div class="col-md-2">
+                    <a href="{{ url_for('student.exams') }}" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-arrow-clockwise me-1"></i>重置
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div class="row g-4">
+        {% for exam in exams %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card exam-card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">{{ exam.title|truncate(15) }}</h5>
+                    <span class="badge bg-{{ exam_statuses[exam.id].status|exam_status_color }}">
+                        {{ exam_statuses[exam.id].status }}
+                    </span>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">{{ exam.description|truncate(80) }}</p>
+                    <div class="row text-center mb-3">
+                        <div class="col-4">
+                            <div class="fw-bold text-primary">{{ exam.duration }}</div>
+                            <small class="text-muted">分钟</small>
+                        </div>
+                        <div class="col-4">
+                            <div class="fw-bold text-success">{{ exam.total_score }}</div>
+                            <small class="text-muted">总分</small>
+                        </div>
+                        <div class="col-4">
+                            <div class="fw-bold text-warning">{{ exam.pass_score }}</div>
+                            <small class="text-muted">及格分</small>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between text-muted small">
+                        <span><i class="bi bi-question-circle me-1"></i>{{ exam.question_count }}题</span>
+                        <span>
+                            {% if exam.anti_cheat %}
+                            <i class="bi bi-shield-check text-success me-1"></i>防作弊
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent">
+                    {% if exam_statuses[exam.id].can_take %}
+                    <a href="{{ url_for('student.exam_info', exam_id=exam.id) }}" class="btn btn-primary w-100">
+                        <i class="bi bi-play-circle me-1"></i>参加考试
+                    </a>
+                    {% else %}
+                    <button class="btn btn-secondary w-100" disabled>
+                        {% if exam.id in exam_statuses and not exam_statuses[exam.id].can_take %}
+                            {% if exam_statuses[exam.id].status == '未开始' %}
+                            <i class="bi bi-clock me-1"></i>未开始
+                            {% elif exam_statuses[exam.id].status == '已结束' %}
+                            <i class="bi bi-lock me-1"></i>已结束
+                            {% else %}
+                            <i class="bi bi-check-circle me-1"></i>已参加
+                            {% endif %}
+                        {% else %}
+                        <i class="bi bi-lock me-1"></i>不可参加
+                        {% endif %}
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-inbox display-1 text-muted mb-3"></i>
+                    <h4 class="text-muted">暂无考试数据</h4>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if pagination and pagination.total_pages > 1 %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if pagination.page == 1 %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('student.exams', page=pagination.page-1, keyword=keyword, status=status_filter) }}">
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+            </li>
+            {% for p in range(1, pagination.total_pages + 1) %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('student.exams', page=p, keyword=keyword, status=status_filter) }}">{{ p }}</a>
+            </li>
+            {% endfor %}
+            <li class="page-item {% if pagination.page == pagination.total_pages %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('student.exams', page=pagination.page+1, keyword=keyword, status=status_filter) }}">
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

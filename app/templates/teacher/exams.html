@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block title %}考试管理 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-file-earmark-text me-2"></i>考试管理</h3>
+        <a href="{{ url_for('teacher.add_exam') }}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>创建考试
+        </a>
+    </div>
+    
+    <div class="search-box">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" class="form-control" name="keyword" placeholder="搜索考试名称" value="{{ keyword }}">
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" name="status">
+                    <option value="">全部状态</option>
+                    <option value="draft" {% if status == 'draft' %}selected{% endif %}>草稿</option>
+                    <option value="published" {% if status == 'published' %}selected{% endif %}>已发布</option>
+                    <option value="ended" {% if status == 'ended' %}selected{% endif %}>已结束</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search me-1"></i>搜索
+                </button>
+                <a href="{{ url_for('teacher.exams') }}" class="btn btn-outline-secondary me-2">
+                    <i class="bi bi-arrow-clockwise me-1"></i>重置
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">ID</th>
+                            <th>考试名称</th>
+                            <th style="width: 100px;">题目数</th>
+                            <th style="width: 100px;">总分</th>
+                            <th style="width: 100px;">及格分</th>
+                            <th style="width: 100px;">时长</th>
+                            <th style="width: 120px;">考试时间</th>
+                            <th style="width: 80px;">状态</th>
+                            <th style="width: 180px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for exam in exams %}
+                        <tr>
+                            <td>{{ exam.id }}</td>
+                            <td>
+                                <div class="fw-bold">{{ exam.title }}</div>
+                                <small class="text-muted">{{ exam.description|truncate(50) }}</small>
+                            </td>
+                            <td>{{ exam.question_count }}</td>
+                            <td>{{ exam.total_score }}</td>
+                            <td>{{ exam.pass_score }}</td>
+                            <td>{{ exam.duration }}分钟</td>
+                            <td>
+                                {% if exam.start_time %}
+                                <small class="text-muted">{{ exam.start_time|datetime_format('%m-%d %H:%M') }}</small>
+                                {% else %}
+                                <span class="text-muted">不限时</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-{{ exam.status|exam_status_color }}">{{ exam.get_status_name() }}</span>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{{ url_for('teacher.edit_exam_questions', exam_id=exam.id) }}" 
+                                       class="btn btn-outline-primary" title="题目管理">
+                                        <i class="bi bi-list-ol"></i>
+                                    </a>
+                                    {% if exam.status == 'draft' %}
+                                    <a href="{{ url_for('teacher.edit_exam', exam_id=exam.id) }}" 
+                                       class="btn btn-outline-secondary" title="编辑">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-outline-success publish-exam" 
+                                            data-id="{{ exam.id }}" title="发布">
+                                        <i class="bi bi-send"></i>
+                                    </button>
+                                    {% endif %}
+                                    <button type="button" class="btn btn-outline-danger confirm-delete" 
+                                            data-url="{{ url_for('teacher.delete_exam', exam_id=exam.id) }}"
+                                            data-message="确定要删除此考试吗？" title="删除">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="9" class="text-center text-muted py-4">暂无考试数据</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if pagination.total_pages > 1 %}
+        <div class="card-footer bg-transparent border-0">
+            <nav>
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link" href="?page={{ pagination.prev_num }}&keyword={{ keyword }}&status={{ status }}">上一页</a>
+                    </li>
+                    {% for p in range(1, pagination.total_pages + 1) %}
+                    {% if p >= pagination.current_page - 2 and p <= pagination.current_page + 2 %}
+                    <li class="page-item {% if p == pagination.current_page %}active{% endif %}">
+                        <a class="page-link" href="?page={{ p }}&keyword={{ keyword }}&status={{ status }}">{{ p }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="?page={{ pagination.next_num }}&keyword={{ keyword }}&status={{ status }}">下一页</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$('.publish-exam').on('click', function() {
+    var id = $(this).data('id');
+    if (confirm('确定要发布此考试吗？发布后学生即可参加考试。')) {
+        $.post('{{ url_for("teacher.publish_exam", exam_id=0) }}'.replace('0', id), function(result) {
+            if (result.success) {
+                showToast(result.message);
+                setTimeout(function() { location.reload(); }, 1000);
+            } else {
+                showToast(result.message, 'error');
+            }
+        }).fail(function() {
+            showToast('操作失败', 'error');
+        });
+    }
+});
+</script>
+{% endblock %}

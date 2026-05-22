@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block title %}错题本 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h3 class="mb-4"><i class="bi bi-x-circle me-2"></i>错题本</h3>
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <form class="row g-3" method="get">
+                <div class="col-md-3">
+                    <select class="form-select" name="mastered">
+                        <option value="0" {% if mastered == 0 %}selected{% endif %}>未掌握</option>
+                        <option value="1" {% if mastered == 1 %}selected{% endif %}>已掌握</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" name="category_id">
+                        <option value="0">全部分类</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search me-1"></i>筛选
+                    </button>
+                </div>
+                <div class="col-md-2">
+                    <a href="{{ url_for('student.wrong_answers') }}" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-arrow-clockwise me-1"></i>重置
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    {% if wrong_answers %}
+    <div class="row g-4">
+        {% for wa in wrong_answers %}
+        {% set q = wa.question %}
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-{{ q.type|question_type_color }} me-2">{{ q.type|question_type_name }}</span>
+                        <span class="badge bg-{{ q.difficulty|difficulty_color }} me-2">{{ q.difficulty|difficulty_name }}</span>
+                        <span class="text-muted small">{{ q.category.name if q.category else '未分类' }}</span>
+                    </div>
+                    <span class="badge bg-danger">{{ wa.wrong_count }}次错误</span>
+                </div>
+                <div class="card-body">
+                    <div class="question-text mb-3">
+                        {{ q.question_text|truncate(100)|safe }}
+                    </div>
+                    <div class="d-flex justify-content-between text-muted small">
+                        <span>来源: {{ wa.exam_title or '练习' }}</span>
+                        <span>最后错误: {{ wa.last_wrong_time|datetime_format('%m-%d %H:%M') }}</span>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent d-flex gap-2">
+                    {% if not wa.mastered %}
+                    <a href="{{ url_for('student.practice_wrong', wrong_id=wa.id) }}" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-pencil-square me-1"></i>练习
+                    </a>
+                    {% else %}
+                    <span class="btn btn-success flex-grow-1 disabled">
+                        <i class="bi bi-check-circle me-1"></i>已掌握
+                    </span>
+                    {% endif %}
+                    <button class="btn btn-outline-danger" onclick="deleteWrong({{ wa.id }})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-emoji-laughing display-1 text-success mb-3"></i>
+            <h4 class="text-muted">
+                {% if mastered == 1 %}
+                暂无已掌握的错题
+                {% else %}
+                太棒了！你还没有错题
+                {% endif %}
+            </h4>
+        </div>
+    </div>
+    {% endif %}
+    
+    {% if pagination and pagination.total_pages > 1 %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if pagination.page == 1 %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('student.wrong_answers', page=pagination.page-1, category_id=category_id, mastered=mastered) }}">
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+            </li>
+            {% for p in range(1, pagination.total_pages + 1) %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('student.wrong_answers', page=p, category_id=category_id, mastered=mastered) }}">{{ p }}</a>
+            </li>
+            {% endfor %}
+            <li class="page-item {% if pagination.page == pagination.total_pages %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('student.wrong_answers', page=pagination.page+1, category_id=category_id, mastered=mastered) }}">
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function deleteWrong(id) {
+    if (confirm('确定要删除这条错题记录吗？')) {
+        $.post('/student/wrong-answers/' + id + '/delete', function(data) {
+            if (data.success) {
+                showToast(data.message, 'success');
+                setTimeout(function() { location.reload(); }, 1000);
+            } else {
+                showToast(data.message || '删除失败', 'danger');
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

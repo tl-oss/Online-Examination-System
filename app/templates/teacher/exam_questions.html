@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block title %}考试题目管理 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-list-ol me-2"></i>考试题目管理</h3>
+        <div>
+            <span class="badge bg-primary me-2">题目数: <span id="questionCount">{{ exam.question_count }}</span></span>
+            <span class="badge bg-success me-2">总分: <span id="totalScore">{{ exam.total_score }}</span></span>
+            <a href="{{ url_for('teacher.exams') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>返回列表
+            </a>
+        </div>
+    </div>
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">{{ exam.title }}</h5>
+            <p class="card-text text-muted">{{ exam.description }}</p>
+            <div class="d-flex gap-4">
+                <div><i class="bi bi-clock me-1"></i>{{ exam.duration }}分钟</div>
+                <div><i class="bi bi-123 me-1"></i>及格分: {{ exam.pass_score }}</div>
+                <div><i class="bi bi-trophy me-1"></i>总分: {{ exam.total_score }}</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>已选题目</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 60px;">序号</th>
+                                    <th style="width: 80px;">题型</th>
+                                    <th>题目</th>
+                                    <th style="width: 80px;">分值</th>
+                                    <th style="width: 60px;">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="examQuestionsTable">
+                                {% for eq in exam_questions %}
+                                <tr data-id="{{ eq.id }}">
+                                    <td>{{ loop.index }}</td>
+                                    <td><span class="badge bg-secondary">{{ eq.question.type|question_type }}</span></td>
+                                    <td>{{ eq.question.question_text|truncate(60) }}</td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm score-input" 
+                                               value="{{ eq.score }}" min="1" style="width: 70px;"
+                                               data-eq-id="{{ eq.id }}">
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-question" 
+                                                data-eq-id="{{ eq.id }}">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-center text-muted py-4">暂无题目，请从右侧添加</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i>添加题目</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="p-3 border-bottom">
+                        <div class="mb-2">
+                            <select class="form-select form-select-sm" id="filterCategory">
+                                <option value="0">全部分类</option>
+                                {% for cat in categories %}
+                                <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <input type="text" class="form-control form-control-sm" id="searchQuestion" 
+                               placeholder="搜索题目内容...">
+                    </div>
+                    <div style="max-height: 500px; overflow-y: auto;">
+                        <table class="table table-hover mb-0" id="availableQuestionsTable">
+                            <tbody>
+                                {% for q in available_questions %}
+                                <tr data-id="{{ q.id }}" data-category="{{ q.category_id }}">
+                                    <td style="width: 30px;">
+                                        <input type="checkbox" class="form-check-input question-checkbox" value="{{ q.id }}">
+                                    </td>
+                                    <td>
+                                        <div class="small">
+                                            <span class="badge bg-secondary me-1">{{ q.type|question_type }}</span>
+                                            <span class="badge bg-{{ q.difficulty|difficulty_color }}">{{ q.difficulty|difficulty }}</span>
+                                        </div>
+                                        <div class="mt-1">{{ q.question_text|truncate(40) }}</div>
+                                        <div class="small text-muted">{{ q.category.name if q.category else '-' }} | {{ q.score }}分</div>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td class="text-center text-muted py-4">暂无可添加题目</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 border-top">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">分值</span>
+                            <input type="number" class="form-control" id="addScore" value="2" min="1">
+                            <button type="button" class="btn btn-primary" id="addQuestionBtn">添加选中</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$('#searchQuestion').on('input', function() {
+    var keyword = $(this).val().toLowerCase();
+    var category = $('#filterCategory').val();
+    
+    $('#availableQuestionsTable tbody tr').each(function() {
+        var text = $(this).text().toLowerCase();
+        var cat = $(this).data('category').toString();
+        var matchKeyword = text.indexOf(keyword) > -1;
+        var matchCategory = category == '0' || cat == category;
+        $(this).toggle(matchKeyword && matchCategory);
+    });
+});
+
+$('#filterCategory').on('change', function() {
+    $('#searchQuestion').trigger('input');
+});
+
+$('#addQuestionBtn').on('click', function() {
+    var selected = $('.question-checkbox:checked');
+    if (selected.length == 0) {
+        showToast('请选择要添加的题目', 'warning');
+        return;
+    }
+    
+    var score = parseInt($('#addScore').val()) || 2;
+    var examId = {{ exam.id }};
+    
+    selected.each(function() {
+        var questionId = $(this).val();
+        $.post('{{ url_for("teacher.add_exam_question", exam_id=0) }}'.replace('0', examId), {
+            question_id: questionId,
+            score: score
+        }, function(result) {
+            if (result.success) {
+                $('#questionCount').text(result.question_count);
+                $('#totalScore').text(result.total_score);
+                location.reload();
+            } else {
+                showToast(result.message, 'error');
+            }
+        });
+    });
+});
+
+$('.remove-question').on('click', function() {
+    var eqId = $(this).data('eq-id');
+    var examId = {{ exam.id }};
+    
+    if (confirm('确定要移除此题目吗？')) {
+        $.post('{{ url_for("teacher.remove_exam_question", exam_id=0, eq_id=0) }}'.replace('0/0', examId + '/' + eqId), function(result) {
+            if (result.success) {
+                $('#questionCount').text(result.question_count);
+                $('#totalScore').text(result.total_score);
+                location.reload();
+            } else {
+                showToast(result.message, 'error');
+            }
+        });
+    }
+});
+
+$('.score-input').on('change', function() {
+    var eqId = $(this).data('eq-id');
+    var score = parseInt($(this).val()) || 1;
+    $(this).val(score);
+});
+</script>
+{% endblock %}

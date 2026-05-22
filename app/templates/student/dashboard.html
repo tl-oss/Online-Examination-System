@@ -1,0 +1,227 @@
+{% extends 'base.html' %}
+
+{% block title %}学生控制台 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h3 class="mb-4"><i class="bi bi-speedometer2 me-2"></i>学生控制台</h3>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-primary">
+                    <i class="bi bi-file-earmark-text"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ stats.total_exams }}</h4>
+                    <p>可参加考试</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-success">
+                    <i class="bi bi-clipboard-check"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ stats.total_taken }}</h4>
+                    <p>已参加考试</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-warning">
+                    <i class="bi bi-award"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ stats.avg_score }}</h4>
+                    <p>平均分数</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-danger">
+                    <i class="bi bi-x-circle"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ stats.wrong_count }}</h4>
+                    <p>待练习错题</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-md-8">
+            <div class="card h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>最近考试成绩</h5>
+                </div>
+                <div class="card-body">
+                    <div id="scoreChart" class="chart-container" style="height: 300px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-pie-chart me-2"></i>考试统计</h5>
+                </div>
+                <div class="card-body">
+                    <div id="statsChart" class="chart-container" style="height: 300px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>可参加的考试</h5>
+                    <a href="{{ url_for('student.exams') }}" class="btn btn-sm btn-primary">查看全部</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>考试名称</th>
+                                    <th>时长</th>
+                                    <th>总分</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for exam in available_exams %}
+                                <tr>
+                                    <td>{{ exam.title|truncate(20) }}</td>
+                                    <td>{{ exam.duration }}分钟</td>
+                                    <td>{{ exam.total_score }}</td>
+                                    <td>
+                                        <a href="{{ url_for('student.exam_info', exam_id=exam.id) }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-play-circle"></i> 参加
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-center text-muted py-4">暂无可参加的考试</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>最近答题记录</h5>
+                    <a href="{{ url_for('student.records') }}" class="btn btn-sm btn-primary">查看全部</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>考试名称</th>
+                                    <th>得分</th>
+                                    <th>是否及格</th>
+                                    <th>提交时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in recent_records %}
+                                <tr>
+                                    <td>{{ record.exam.title|truncate(15) if record.exam else '-' }}</td>
+                                    <td>
+                                        <span class="text-{{ record.score|score_color(record.exam.pass_score) }} fw-bold">
+                                            {{ record.score }}/{{ record.total_score }}
+                                        </span>
+                                    </td>
+                                    <td>{{ record.is_pass|pass_badge|safe }}</td>
+                                    <td>{{ record.submit_time|datetime_format('%m-%d %H:%M') }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-center text-muted py-4">暂无答题记录</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var scoreChart = echarts.init(document.getElementById('scoreChart'));
+var scoreOption = {
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['得分', '总分'] },
+    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+    xAxis: {
+        type: 'category',
+        data: {{ recent_scores|map(attribute='name')|list|tojson }}
+    },
+    yAxis: {
+        type: 'value',
+        axisLabel: { formatter: '{value}分' }
+    },
+    series: [
+        {
+            name: '得分',
+            type: 'line',
+            smooth: true,
+            data: {{ recent_scores|map(attribute='score')|list|tojson }},
+            itemStyle: { color: '#667eea' },
+            areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                    { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                ])
+            }
+        },
+        {
+            name: '总分',
+            type: 'line',
+            smooth: true,
+            lineStyle: { type: 'dashed' },
+            data: {{ recent_scores|map(attribute='total')|list|tojson }},
+            itemStyle: { color: '#6c757d' }
+        }
+    ]
+};
+scoreChart.setOption(scoreOption);
+
+var statsChart = echarts.init(document.getElementById('statsChart'));
+var statsOption = {
+    tooltip: { trigger: 'item' },
+    legend: { bottom: '0' },
+    series: [{
+        type: 'pie',
+        radius: ['40%', '70%'],
+        avoidLabelOverlap: false,
+        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+        label: { show: false },
+        emphasis: {
+            label: { show: true, fontSize: 16, fontWeight: 'bold' }
+        },
+        data: [
+            { value: {{ stats.passed_count }}, name: '及格', itemStyle: { color: '#28a745' }},
+            { value: {{ stats.total_taken - stats.passed_count }}, name: '不及格', itemStyle: { color: '#dc3545' }}
+        ]
+    }]
+};
+statsChart.setOption(statsOption);
+
+window.addEventListener('resize', function() {
+    scoreChart.resize();
+    statsChart.resize();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block title %}成绩详情 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center mb-4">
+        <div class="col-lg-10">
+            <div class="card">
+                <div class="card-header bg-primary text-white py-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="mb-0">
+                            <i class="bi bi-clipboard-data me-2"></i>
+                            {{ record.exam.title if record.exam else '考试详情' }}
+                        </h3>
+                        <div class="text-end">
+                            <div class="display-4">{{ record.score }}</div>
+                            <small>满分 {{ record.total_score }} 分</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-4 mb-4">
+                        <div class="col-md-3">
+                            <div class="card bg-light border-0 text-center">
+                                <div class="card-body">
+                                    <i class="bi bi-check-circle display-4 text-success mb-2"></i>
+                                    <h4>{{ stats.correct }}</h4>
+                                    <small class="text-muted">答对</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-light border-0 text-center">
+                                <div class="card-body">
+                                    <i class="bi bi-x-circle display-4 text-danger mb-2"></i>
+                                    <h4>{{ stats.wrong }}</h4>
+                                    <small class="text-muted">答错</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-light border-0 text-center">
+                                <div class="card-body">
+                                    <i class="bi bi-percent display-4 text-info mb-2"></i>
+                                    <h4>{{ stats.accuracy }}%</h4>
+                                    <small class="text-muted">正确率</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-light border-0 text-center">
+                                <div class="card-body">
+                                    <h4 class="mb-2">{{ record.is_pass|pass_badge|safe }}</h4>
+                                    <small class="text-muted">用时 {{ record.duration|duration_format }}</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if record.cheat_count > 0 %}
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        考试期间检测到 <strong>{{ record.cheat_count }}</strong> 次可疑行为
+                    </div>
+                    {% endif %}
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0"><i class="bi bi-list-ol me-2"></i>答题详情</h5>
+                        <a href="{{ url_for('student.records') }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i>返回列表
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            {% for detail in details %}
+            {% set q = detail.question %}
+            <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <span class="badge bg-primary me-2">{{ loop.index }}</span>
+                        <span class="badge bg-{{ q.type|question_type_color }} me-2">{{ q.type|question_type_name }}</span>
+                        {% if detail.is_correct %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>正确</span>
+                        {% else %}
+                        <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>错误</span>
+                        {% endif %}
+                        <span class="text-muted small ms-2">(得分: {{ detail.score }}/{{ detail.max_score }})</span>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="question-text mb-4">
+                        {{ q.question_text|safe }}
+                    </div>
+                    
+                    {% if q.type in ['single', 'multiple'] %}
+                    {% set options = q.get_options_dict() %}
+                    <div class="options-list mb-3">
+                        {% for key, value in options.items() %}
+                        {% set is_selected = key in (detail.student_answer or '').split(',') %}
+                        {% set is_correct_opt = key in (detail.correct_answer or '').split(',') %}
+                        <div class="form-check mb-2 {% if is_selected and not is_correct_opt %}text-danger{% elif is_correct_opt %}text-success{% endif %}">
+                            <input class="form-check-input" type="{% if q.type == 'multiple' %}checkbox{% else %}radio{% endif %}" 
+                                   disabled {% if is_selected %}checked{% endif %}>
+                            <label class="form-check-label">
+                                <strong>{{ key }}.</strong> {{ value }}
+                                {% if is_correct_opt %}
+                                <i class="bi bi-check-circle-fill text-success ms-2"></i>
+                                {% endif %}
+                                {% if is_selected and not is_correct_opt %}
+                                <i class="bi bi-x-circle-fill text-danger ms-2"></i>
+                                {% endif %}
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% elif q.type == 'judge' %}
+                    <div class="mb-3">
+                        <p>
+                            <strong>你的答案：</strong>
+                            <span class="{% if detail.is_correct %}text-success{% else %}text-danger{% endif %} fw-bold">
+                                {{ detail.student_answer or '未作答' }}
+                            </span>
+                        </p>
+                        <p>
+                            <strong>正确答案：</strong>
+                            <span class="text-success fw-bold">{{ detail.correct_answer }}</span>
+                        </p>
+                    </div>
+                    {% elif q.type in ['fill', 'essay'] %}
+                    <div class="mb-3">
+                        <p><strong>你的答案：</strong></p>
+                        <div class="p-3 bg-light rounded mb-2 {% if not detail.is_correct %}border border-danger{% endif %}">
+                            {{ detail.student_answer or '未作答' }}
+                        </div>
+                        <p><strong>正确答案：</strong></p>
+                        <div class="p-3 bg-light rounded border border-success">
+                            {{ detail.correct_answer }}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if q.analysis %}
+                    <div class="mt-3 p-3 bg-info bg-opacity-10 rounded">
+                        <h6 class="text-info"><i class="bi bi-lightbulb me-1"></i>答案解析</h6>
+                        <p class="mb-0">{{ q.analysis }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="row justify-content-center mt-4">
+        <div class="col-lg-10 d-grid gap-2">
+            <a href="{{ url_for('student.records') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-2"></i>返回成绩列表
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

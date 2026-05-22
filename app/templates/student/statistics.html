@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+
+{% block title %}学习统计 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h3 class="mb-4"><i class="bi bi-bar-chart me-2"></i>学习统计</h3>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-primary">
+                    <i class="bi bi-file-earmark-text"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ total_exams }}</h4>
+                    <p>参加考试</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-success">
+                    <i class="bi bi-trophy"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ passed }}/{{ total_exams }}</h4>
+                    <p>及格次数</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-warning">
+                    <i class="bi bi-award"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ avg_score }}</h4>
+                    <p>平均分</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="icon bg-info">
+                    <i class="bi bi-percent"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ pass_rate }}%</h4>
+                    <p>及格率</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="stat-card">
+                <div class="icon bg-danger">
+                    <i class="bi bi-x-circle"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ wrong_count }}</h4>
+                    <p>待练习错题</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="stat-card">
+                <div class="icon bg-success">
+                    <i class="bi bi-check-circle"></i>
+                </div>
+                <div class="content">
+                    <h4>{{ mastered_count }}</h4>
+                    <p>已掌握错题</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>历次考试成绩</h5>
+                </div>
+                <div class="card-body">
+                    <div id="examScoreChart" class="chart-container" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="bi bi-pie-chart me-2"></i>分数段分布</h5>
+                </div>
+                <div class="card-body">
+                    <div id="scoreRangeChart" class="chart-container" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% if subject_data %}
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="bi bi-bar-chart me-2"></i>各科目成绩对比</h5>
+                </div>
+                <div class="card-body">
+                    <div id="subjectChart" class="chart-container" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var examScoreChart = echarts.init(document.getElementById('examScoreChart'));
+var examScoreOption = {
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['得分', '总分'] },
+    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+    xAxis: {
+        type: 'category',
+        data: {{ exam_data|map(attribute='name')|list|tojson }},
+        axisLabel: { rotate: 30 }
+    },
+    yAxis: {
+        type: 'value',
+        axisLabel: { formatter: '{value}分' }
+    },
+    series: [
+        {
+            name: '得分',
+            type: 'bar',
+            data: {{ exam_data|map(attribute='score')|list|tojson }},
+            itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: '#667eea' },
+                    { offset: 1, color: '#764ba2' }
+                ])
+            },
+            barWidth: '40%'
+        },
+        {
+            name: '总分',
+            type: 'line',
+            data: {{ exam_data|map(attribute='total')|list|tojson }},
+            itemStyle: { color: '#6c757d' },
+            lineStyle: { type: 'dashed' }
+        }
+    ]
+};
+examScoreChart.setOption(examScoreOption);
+
+var scoreRangeChart = echarts.init(document.getElementById('scoreRangeChart'));
+var scoreRangeOption = {
+    tooltip: { trigger: 'item', formatter: '{b}: {c}次 ({d}%)' },
+    legend: { bottom: '0' },
+    series: [{
+        type: 'pie',
+        radius: ['40%', '70%'],
+        avoidLabelOverlap: false,
+        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+        label: { show: true, formatter: '{b}\n{c}次' },
+        emphasis: {
+            label: { show: true, fontSize: 16, fontWeight: 'bold' }
+        },
+        data: [
+            { value: {{ score_ranges['0-59'] }}, name: '0-59分', itemStyle: { color: '#dc3545' }},
+            { value: {{ score_ranges['60-69'] }}, name: '60-69分', itemStyle: { color: '#ffc107' }},
+            { value: {{ score_ranges['70-79'] }}, name: '70-79分', itemStyle: { color: '#fd7e14' }},
+            { value: {{ score_ranges['80-89'] }}, name: '80-89分', itemStyle: { color: '#20c997' }},
+            { value: {{ score_ranges['90-100'] }}, name: '90-100分', itemStyle: { color: '#28a745' }}
+        ]
+    }]
+};
+scoreRangeChart.setOption(scoreRangeOption);
+
+{% if subject_data %}
+var subjectChart = echarts.init(document.getElementById('subjectChart'));
+var subjectOption = {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { data: ['平均分', '及格率(%)'] },
+    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+    xAxis: {
+        type: 'category',
+        data: {{ subject_data|map(attribute='name')|list|tojson }}
+    },
+    yAxis: [
+        {
+            type: 'value',
+            name: '平均分',
+            axisLabel: { formatter: '{value}分' }
+        },
+        {
+            type: 'value',
+            name: '及格率(%)',
+            max: 100,
+            axisLabel: { formatter: '{value}%' }
+        }
+    ],
+    series: [
+        {
+            name: '平均分',
+            type: 'bar',
+            yAxisIndex: 0,
+            data: {{ subject_data|map(attribute='avg')|list|tojson }},
+            itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: '#667eea' },
+                    { offset: 1, color: '#764ba2' }
+                ])
+            },
+            barWidth: '30%'
+        },
+        {
+            name: '及格率(%)',
+            type: 'line',
+            yAxisIndex: 1,
+            data: {{ subject_data|map(attribute='pass_rate')|list|tojson }},
+            itemStyle: { color: '#f093fb' },
+            lineStyle: { width: 3 },
+            symbol: 'circle',
+            symbolSize: 8
+        }
+    ]
+};
+subjectChart.setOption(subjectOption);
+{% endif %}
+
+window.addEventListener('resize', function() {
+    examScoreChart.resize();
+    scoreRangeChart.resize();
+    {% if subject_data %}
+    subjectChart.resize();
+    {% endif %}
+});
+</script>
+{% endblock %}

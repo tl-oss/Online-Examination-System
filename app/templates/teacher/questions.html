@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+
+{% block title %}题库管理 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-question-circle me-2"></i>题库管理</h3>
+        <div>
+            <button type="button" class="btn btn-outline-primary me-2" data-bs-toggle="modal" data-bs-target="#categoryModal">
+                <i class="bi bi-folder me-1"></i>分类管理
+            </button>
+            <button type="button" class="btn btn-outline-success me-2" data-bs-toggle="modal" data-bs-target="#importModal">
+                <i class="bi bi-file-earmark-excel me-1"></i>Excel导入
+            </button>
+            <a href="{{ url_for('teacher.export_questions', category_id=category_id, type=q_type, difficulty=difficulty) }}" class="btn btn-outline-info me-2">
+                <i class="bi bi-download me-1"></i>Excel导出
+            </a>
+            <a href="{{ url_for('teacher.add_question') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>添加题目
+            </a>
+        </div>
+    </div>
+    
+    <div class="search-box">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <input type="text" class="form-control" name="keyword" placeholder="搜索题目内容" value="{{ keyword }}">
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="category_id">
+                    <option value="0">全部分类</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}" {% if category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="type">
+                    <option value="">全部题型</option>
+                    <option value="single" {% if q_type == 'single' %}selected{% endif %}>单选题</option>
+                    <option value="multiple" {% if q_type == 'multiple' %}selected{% endif %}>多选题</option>
+                    <option value="judge" {% if q_type == 'judge' %}selected{% endif %}>判断题</option>
+                    <option value="fill" {% if q_type == 'fill' %}selected{% endif %}>填空题</option>
+                    <option value="essay" {% if q_type == 'essay' %}selected{% endif %}>问答题</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="difficulty">
+                    <option value="">全部难度</option>
+                    <option value="easy" {% if difficulty == 'easy' %}selected{% endif %}>简单</option>
+                    <option value="medium" {% if difficulty == 'medium' %}selected{% endif %}>中等</option>
+                    <option value="hard" {% if difficulty == 'hard' %}selected{% endif %}>困难</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search me-1"></i>搜索
+                </button>
+                <a href="{{ url_for('teacher.questions') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>重置
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">ID</th>
+                            <th style="width: 80px;">题型</th>
+                            <th style="width: 80px;">难度</th>
+                            <th>题目内容</th>
+                            <th style="width: 100px;">分类</th>
+                            <th style="width: 60px;">分值</th>
+                            <th style="width: 120px;">创建时间</th>
+                            <th style="width: 120px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for q in questions %}
+                        <tr>
+                            <td>{{ q.id }}</td>
+                            <td>
+                                <span class="badge bg-secondary">{{ q.type|question_type }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-{{ q.difficulty|difficulty_color }}">{{ q.difficulty|difficulty }}</span>
+                            </td>
+                            <td>{{ q.question_text|truncate(80) }}</td>
+                            <td>{{ q.category.name if q.category else '-' }}</td>
+                            <td>{{ q.score }}</td>
+                            <td>{{ q.created_at|datetime_format('%m-%d %H:%M') }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{{ url_for('teacher.edit_question', question_id=q.id) }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-outline-danger confirm-delete" 
+                                            data-url="{{ url_for('teacher.delete_question', question_id=q.id) }}"
+                                            data-message="确定要删除这道题目吗？">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">暂无题目数据</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if pagination.total_pages > 1 %}
+        <div class="card-footer bg-transparent border-0">
+            <nav>
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link" href="?page={{ pagination.prev_num }}&keyword={{ keyword }}&category_id={{ category_id }}&type={{ q_type }}&difficulty={{ difficulty }}">上一页</a>
+                    </li>
+                    {% for p in range(1, pagination.total_pages + 1) %}
+                    {% if p >= pagination.current_page - 2 and p <= pagination.current_page + 2 %}
+                    <li class="page-item {% if p == pagination.current_page %}active{% endif %}">
+                        <a class="page-link" href="?page={{ p }}&keyword={{ keyword }}&category_id={{ category_id }}&type={{ q_type }}&difficulty={{ difficulty }}">{{ p }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="?page={{ pagination.next_num }}&keyword={{ keyword }}&category_id={{ category_id }}&type={{ q_type }}&difficulty={{ difficulty }}">下一页</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="categoryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-folder me-2"></i>分类管理</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addCategoryForm" class="mb-3">
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <input type="text" class="form-control" name="name" placeholder="分类名称" required>
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" class="form-control" name="description" placeholder="描述">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">添加</button>
+                        </div>
+                    </div>
+                </form>
+                <div class="list-group" id="categoryList">
+                    {% for cat in categories %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ cat.name }}</strong>
+                            <small class="text-muted ms-2">{{ cat.description }}</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-secondary me-2">{{ cat.questions|length }} 题</span>
+                            <button type="button" class="btn btn-sm btn-outline-danger delete-category" 
+                                    data-id="{{ cat.id }}"
+                                    data-message="确定要删除此分类吗？">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="list-group-item text-center text-muted">暂无分类</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-excel me-2"></i>Excel导入题目</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('teacher.import_questions') }}" method="post" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">选择Excel文件</label>
+                        <input type="file" class="form-control" name="file" accept=".xlsx,.xls" required>
+                        <div class="form-text">
+                            支持 .xlsx, .xls 格式。Excel需包含以下列：题目类型、题目内容、正确答案、分值
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <h6 class="mb-2"><i class="bi bi-info-circle me-1"></i>导入格式说明</h6>
+                        <small class="mb-0">
+                            题目类型：单选题、多选题、判断题、填空题、问答题<br>
+                            选择题需包含：选项A、选项B、选项C、选项D...<br>
+                            可选列：分类、难度、答案解析
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">开始导入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$('#addCategoryForm').on('submit', function(e) {
+    e.preventDefault();
+    var formData = $(this).serialize();
+    $.post('{{ url_for("teacher.add_category") }}', formData, function(result) {
+        if (result.success) {
+            showToast(result.message);
+            setTimeout(function() { location.reload(); }, 1000);
+        } else {
+            showToast(result.message, 'error');
+        }
+    }).fail(function() {
+        showToast('操作失败', 'error');
+    });
+});
+
+$('.delete-category').on('click', function() {
+    var id = $(this).data('id');
+    var message = $(this).data('message');
+    if (confirm(message)) {
+        $.post('{{ url_for("teacher.delete_category", category_id=0) }}'.replace('0', id), function(result) {
+            if (result.success) {
+                showToast(result.message);
+                setTimeout(function() { location.reload(); }, 1000);
+            } else {
+                showToast(result.message, 'error');
+            }
+        }).fail(function() {
+            showToast('操作失败', 'error');
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+
+{% block title %}成绩管理 - {{ system_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-clipboard-data me-2"></i>成绩管理</h3>
+        <a href="{{ url_for('teacher.export_records', exam_id=exam_id) }}" class="btn btn-outline-success">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel导出
+        </a>
+    </div>
+    
+    <div class="search-box">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <select class="form-select" name="exam_id">
+                    <option value="0">全部考试</option>
+                    {% for exam in exams %}
+                    <option value="{{ exam.id }}" {% if exam_id == exam.id %}selected{% endif %}>{{ exam.title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input type="text" class="form-control" name="keyword" placeholder="搜索学生姓名/学号" value="{{ keyword }}">
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" name="class_name">
+                    <option value="">全部班级</option>
+                    {% for cls in class_list %}
+                    <option value="{{ cls }}" {% if class_name == cls %}selected{% endif %}>{{ cls }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search me-1"></i>搜索
+                </button>
+                <a href="{{ url_for('teacher.records') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>重置
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">ID</th>
+                            <th>学生</th>
+                            <th>班级</th>
+                            <th>考试</th>
+                            <th style="width: 100px;">得分</th>
+                            <th style="width: 80px;">是否及格</th>
+                            <th style="width: 100px;">用时</th>
+                            <th style="width: 140px;">提交时间</th>
+                            <th style="width: 80px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in records %}
+                        <tr>
+                            <td>{{ record.id }}</td>
+                            <td>
+                                <div class="fw-bold">{{ record.student.real_name if record.student else '-' }}</div>
+                                <small class="text-muted">{{ record.student.student_no if record.student else '-' }}</small>
+                            </td>
+                            <td>{{ record.student.class_name if record.student else '-' }}</td>
+                            <td>{{ record.exam.title if record.exam else '-' }}</td>
+                            <td>
+                                <span class="fw-bold text-{{ record.score|score_color(record.exam.pass_score) }}">
+                                    {{ record.score }}/{{ record.total_score }}
+                                </span>
+                            </td>
+                            <td>{{ record.is_pass|pass_badge|safe }}</td>
+                            <td>{{ record.duration|format_duration }}</td>
+                            <td>{{ record.submit_time|datetime_format('%m-%d %H:%M') }}</td>
+                            <td>
+                                <a href="{{ url_for('teacher.view_record', record_id=record.id) }}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-eye"></i> 详情
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="9" class="text-center text-muted py-4">暂无成绩数据</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if pagination.total_pages > 1 %}
+        <div class="card-footer bg-transparent border-0">
+            <nav>
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link" href="?page={{ pagination.prev_num }}&exam_id={{ exam_id }}&keyword={{ keyword }}&class_name={{ class_name }}">上一页</a>
+                    </li>
+                    {% for p in range(1, pagination.total_pages + 1) %}
+                    {% if p >= pagination.current_page - 2 and p <= pagination.current_page + 2 %}
+                    <li class="page-item {% if p == pagination.current_page %}active{% endif %}">
+                        <a class="page-link" href="?page={{ p }}&exam_id={{ exam_id }}&keyword={{ keyword }}&class_name={{ class_name }}">{{ p }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="?page={{ pagination.next_num }}&exam_id={{ exam_id }}&keyword={{ keyword }}&class_name={{ class_name }}">下一页</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
